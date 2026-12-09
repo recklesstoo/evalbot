@@ -5,16 +5,26 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from backtest import load_bars, wilder_atr
+from backtest import ONE_MIN, load_bars, wilder_atr
 
+FEATURE_LOOKBACK = 60
 FEATURES = ('return_1_atr','return_5_atr','return_20_atr','range_atr',
             'body_atr','upper_wick_atr','lower_wick_atr','vol_ratio',
             'atr_ratio','location_20','distance_high_atr','distance_low_atr')
 
+def has_contiguous_lookback(bars, i, lookback=FEATURE_LOOKBACK):
+    """Require every bar interval used by a feature row to be present."""
+    if i < lookback or i >= len(bars):
+        return False
+    return all(bars[j].start - bars[j-1].start == ONE_MIN
+               for j in range(i-lookback+1, i+1))
+
+
 def features(bars):
     atr = np.asarray(wilder_atr(bars), dtype=float)
     out = np.full((len(bars), len(FEATURES)), np.nan)
-    for i in range(60, len(bars)):
+    for i in range(FEATURE_LOOKBACK, len(bars)):
+        if not has_contiguous_lookback(bars, i): continue
         b = bars[i]
         a = max(atr[i-1], 1e-9)
         if not np.isfinite(a): continue
